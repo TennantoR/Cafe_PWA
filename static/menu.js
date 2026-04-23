@@ -1,17 +1,17 @@
 console.log("menu.js loaded");
 
-// --------- Simple Cart Storage (localStorage) ---------
+// --------- Simple Cart Storage (sessionStorage) ---------
 const CART_KEY = "cafeFiniganCart";
 
-// Load the cart array from localStorage (or return an empty array)
+// Load the cart array from sessionStorage (or return an empty array)
 function loadCart() {
-  const stored = localStorage.getItem(CART_KEY);
+  const stored = sessionStorage.getItem(CART_KEY);
   return stored ? JSON.parse(stored) : [];
 }
 
-// Save the cart array back into localStorage
+// Save the cart array back into sessionStorage
 function saveCart(cart) {
-  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
 }
 
 // Add an item to the cart (or increase quantity if it already exists)
@@ -73,7 +73,7 @@ function renderMenuItems(items) {
         <div class="menu-thumb">
           <img src="../static/images/${((item.ItemName).replaceAll(' ', '_')).toLowerCase()}.webp" alt="${item.ItemName}" loading="lazy">
         </div>
-        <div class="menu-info">
+        <div class="menu-info"> 
           <h3>${item.ItemName}</h3>
           <p class="desc">${item.Desc}</p>
           <div class="menu-actions">
@@ -86,7 +86,7 @@ function renderMenuItems(items) {
       // Find the Add button inside this card
       const addButton = card.querySelector(".add-btn");
 
-      // When clicked, add this item to the cart in localStorage
+      // When clicked, add this item to the cart in sessionStorage
       addButton.addEventListener("click", () => {
       addButton.setAttribute("style","background:rgba(84, 45, 15, 1)");
       setTimeout(() => {
@@ -113,7 +113,7 @@ function renderMenuItems(items) {
 
 
 // Load menu items from Flask
-fetch("http://127.0.0.1:5050/menu")
+fetch("/fetchmenu")
   .then(res => res.json())
   .then(data => {
     console.log("Menu data from Flask:", data);
@@ -128,7 +128,7 @@ fetch("http://127.0.0.1:5050/menu")
   console.warn("API failed — loading offline menu instead:", err);
 
   // Load offline menu when connection fails
-  fetch("../static/menu-offline.json")
+  fetch("/static/menu-offline.json")
     .then(res => res.json())
     .then(data => {
       // Reuse the same rendering code used for the online menu

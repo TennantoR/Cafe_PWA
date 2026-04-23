@@ -1,10 +1,23 @@
-from flask import Flask, request, jsonify
-from flask_cors import CORS
+from flask import Flask, request, jsonify, render_template, redirect, send_from_directory, url_for, session
 import sqlite3  # Python library for working with SQLite databases
 import os       # Helps build file paths that work on all systems
+import html
+import re
+import datetime
 
-app = Flask(__name__)
-CORS(app)  # allow requests from your local front-end
+app = Flask(__name__,
+    template_folder="../templates",
+    static_folder="../static"
+)
+
+app.secret_key = os.urandom(24)
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True, # Prevent JS access
+    SESSION_COOKIE_SECURE=False, # As current local development doesnt allow effective use of HTTPS, currently using HTTP
+    SESSION_COOKIE_SAMESITE='Lax' # Reduce CSRF risk
+)
+
 
 # Opens a connection to orders.db inside the backend folder.
 def get_db_connection():
@@ -17,21 +30,71 @@ def get_db_connection():
 # Home route, seen during Flask intialisation
 @app.route('/')
 def home():
-    return "✅ Flask server is running!"
+    #session.clear()
+    return render_template('index.html')
 
+@app.route('/index')
+def index():
+    return render_template('index.html')
+
+@app.route('/menu')
+def menu():
+    return render_template('menu.html')
+
+@app.route('/orders')
+def orders():
+    return render_template('orders.html')
+
+@app.route('/thanks')
+def thanks():
+    # Block forced browsing, add session validation
+    if not session.get("order_complete"):
+        return redirect(url_for("index"))
+    else:
+        #session["order_complete"] = False
+        return render_template(
+            "thanks.html",
+            name=session.get("name"),
+            time=session.get("time")
+        )
+
+@app.route('/clear-session', methods=['POST'])
+def clear_session():
+    session.clear()  # removes all session data
+    return jsonify({"success": True})
+
+@app.route('/service-worker.js')
+def serviceWorker():
+    return send_from_directory("..", "service-worker.js")
+
+@app.route('/manifest.json')
+def manifest():
+    return send_from_directory("..", "manifest.json")
+
+# Controlled error handling
+@app.errorhandler(500)
+def internal_error(error):
+    return jsonify({"error": "Internal server error"}), 500
 
 # POST route to receive data from the front-end
 @app.route('/feedback', methods=['POST'])
 def feedback():
-    data = request.get_json(force=True)  # JSON from fetch()
-    message = (data or {}).get('message', '').strip()
-    if not message:
-        return jsonify({"error": "No message provided."}), 400
-    print(f"[SERVER] Feedback received: {message}")
+    data = request.get_json(force=True, silent=True) or {}  # JSON from fetch()
+    message = data.get('message', '').strip()
+
+    # Length validation
+    if not message or len(message) > 200:
+        return jsonify({"error": "Invalid message"}), 400
+
+    # Escape dangerous characters
+    escaped_message = html.escape(message)
+    #print(f"[SERVER] Feedback received: {escaped_message}")
     # (Objects/data structures): 'message' is data app works with
-    return jsonify({"response": f"Thanks for your feedback! You said: {message}"}), 201
+    return jsonify({"response": f"Thanks for your feedback! You said: {escaped_message}"}), 201
+
 
 # Test route to read customers from the database
+"""
 @app.route('/customers')
 def get_customers():
     conn = get_db_connection()   # open database
@@ -41,9 +104,10 @@ def get_customers():
     conn.close()
 
     return jsonify([dict(row) for row in rows])  # convert rows to JSON
+"""
 
 # GET route: return all menu items
-@app.route('/menu', methods=['GET'])
+@app.route('/fetchmenu', methods=['GET'])
 def get_menu():
     conn = get_db_connection()   # open database using the helper
     rows = conn.execute(
@@ -56,7 +120,7 @@ def get_menu():
     return jsonify({"menu": menu})
 
 # POST route: reuse ID or create new one
-@app.route('/orders', methods=['POST'])
+@app.route('/postorders', methods=['POST'])
 def create_order():
     data = request.get_json()
 
@@ -64,6 +128,32 @@ def create_order():
     customer_email = data.get('customerEmail')
     pickup_time    = data.get('pickupTime')
     items          = data.get('items', [])
+
+    # Validate items structure
+    if not isinstance(items, list) or len(items) == 0:
+        return jsonify({"success": False}), 400
+    
+    if not customer_name or len(customer_name) < 2 or len(customer_name) > 256:
+        return jsonify({"success": False}), 400
+
+    if not re.match(r"^[^@]+@[^@]+\.[^@]+$", customer_email) or len(customer_email) > 256:
+        return jsonify({"success": False}), 400
+    
+    # Time validation
+    try:
+        datetime.datetime.strptime(pickup_time, "%H:%M")
+    except ValueError:
+        return jsonify({"success": False}), 400
+
+    for item in items:
+    # Validate ID
+        if not isinstance(item.get("MenuItemID"), int):
+            return jsonify({"success": False}), 400
+
+        # Validate quantity
+        qty = item.get("qty", 0)
+        if not isinstance(qty, int) or qty <= 0 or qty > 20:
+            return jsonify({"success": False}), 400
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -100,10 +190,12 @@ def create_order():
     conn.commit()
     conn.close()
 
+    session["order_complete"] = True
+    session["name"] = customer_name
+    session["time"] = pickup_time
+
     # Order feedback message
-    return jsonify({
-        "message": f"✅ Order received! Your order number is {order_id}."
-    })
+    return jsonify({"success": True})
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5050)
+    app.run(debug=False, port=5050)

@@ -415,6 +415,26 @@ ul { margin: 0; padding: 0; }
   opacity: 1;
 }
 
+/* ---------- Reload Button Styling ---------- */
+
+.reload-btn {
+    border: 1px solid #4c4038;
+    background: rgb(141, 68, 17);
+    color: #fff;
+    padding: 0.65rem 0.95rem;
+    border-radius: 10px;
+    font-weight: 650;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.95;
+    box-shadow: 0 3px 1px rgb(0 0 0 / 50%);
+    transition: opacity 0.3s ease;
+}
+
+.reload-btn:hover {
+  opacity: 1;
+}
+
 /* ---------- Responsive Layout ---------- */
 @media (max-width: 720px) {
   .menu-item {

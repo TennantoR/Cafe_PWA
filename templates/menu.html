@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../static/style.css">
+     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <title>Finnigan Café – Online Food Ordering System</title>
     <meta name="description" content="Pre-Order food and drinks from Finnigan Café. Use the menu to browse the in-stock items and prices and pick up your order at your chosen time.">
     <meta name="keywords" content="Food, online, café, Finnigan, order">
     <meta name="author" content="Tennant Robbie">
-    <link rel="icon" href="../static/images/logo.webp" type="image/webp">
-    <link rel="manifest" href="../manifest.json">
+    <link rel="icon" href="{{ url_for('static', filename='images/logo.webp') }}">
+    <link rel="manifest" href="/manifest.json">
 </head>
 
 <body class="menu-body">
@@ -19,15 +19,15 @@
 
     <!-- ---------- Brand Section (Logo + Name) ---------- -->
     <div class="brand">
-      <img src="../static/images/logo.webp" alt="Café Finigan logo" class="logo">
+      <img src="{{ url_for('static', filename='images/logo.webp') }}" alt="Finnigan Café logo" class="logo">
       <span class="brand-name">Café Finigan</span>
     </div>
 
     <!-- ---------- Navigation Menu ---------- -->
     <nav aria-label="Primary">
       <ul class="nav-list">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="orders.html">Orders</a></li>
+        <li><a href="/index">Home</a></li>
+        <li><a href="/orders">Orders</a></li>
       </ul>
     </nav>
   </div>
@@ -35,7 +35,7 @@
 
 <!-- ---------- Menu Banner ---------- -->
 <section class="menu-banner">
-  <img src="../static/images/menu-banner.webp" alt="Café Finigan Menu artwork" fetchpriority="high"> <!-- Addition from lighthouse to load image first -->
+  <img src="{{ url_for('static', filename='images/hero.webp') }}" alt="Cafe table with coffee and plants" fetchpriority="high"> <!-- Addition from lighthouse to load image first -->
 
   <div class="banner-text container">
     <h1>Our Menu</h1>
@@ -75,12 +75,12 @@
   </div>
 </footer>
 
-<script src="../static/menu.js" async></script>
+<script src="{{ url_for('static', filename='menu.js') }}" async></script>
 
 <script>
   // Register the service worker so the PWA can work offline
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("../service-worker.js")
+    navigator.serviceWorker.register("/service-worker.js")
       .then(registration => {
         console.log("Service worker registered with scope:", registration.scope);
       })

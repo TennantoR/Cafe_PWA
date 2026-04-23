@@ -3,18 +3,18 @@ const CART_KEY = "cafeFiniganCart";
 
 // Load cart
 function loadCart() {
-  const stored = localStorage.getItem(CART_KEY);
+  const stored = sessionStorage.getItem(CART_KEY);
   return stored ? JSON.parse(stored) : [];
 }
 
 // Remove all elements from the cart by removing representation
 function clearCart() {
-  localStorage.removeItem(CART_KEY);
+  sessionStorage.removeItem(CART_KEY);
 }
 
-// Save the cart array back into localStorage
+// Save the cart array back into sessionStorage
 function saveCart(cart) {
-  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
 }
 
 // Remove single item from cart
@@ -140,6 +140,7 @@ if (!cart || cart.length === 0) {
 })};
 
 // When the form is submitted, send the order to Flask
+// When the form is submitted, send the order to Flask
 form.addEventListener("submit", event => {
   event.preventDefault();  // stop page reload
   // Colour-changing animation for button feedback
@@ -156,26 +157,56 @@ form.addEventListener("submit", event => {
     items: loadCart()
   };
 
-  // Connect to app.py /orders route to relay data
-  fetch("http://127.0.0.1:5050/orders", {
+  // Connect to app.py /postorders route to relay data
+  fetch("/postorders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(orderData)
   })
-    .then(res => res.json())
-    .then(data => {
-      // Store name + time so the Thank-You page can read them
-      localStorage.setItem("lastOrderName", nameInput.value.trim());
-      localStorage.setItem("lastOrderTime", timeInput.value);
+    .then(async (res) => {
+    let data;
 
-      // Clear the cart
-      clearCart();
+    try {
+      data = await res.json();
+    } catch {
+        throw new Error("Invalid server response");
+    }
 
-      // Redirect to Thank-You page
-      window.location.href = "/templates/thanks.html";
+    if (!res.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+
+    return data;
     })
+    .then(data => {
+      if (!data.success) {
+        throw new Error(data.error || "Order not confirmed");
+      } else {
+
+    // Clear the cart
+    clearCart();
+
+    // Redirect to Thank-You page
+    window.location.href = "/thanks";} 
+  })
     // Flask connection error message
-    .catch(() => {
-      messageP.textContent = "Could not place order. Is Flask running?";
+  .catch(() => {
+    messageP.innerHTML = `
+    <p id="response">Order failed (offline or invalid).</p>
+    <br>
+    <button class="reload-btn">Reload</button>
+    `;
+
+    const reloadButton = messageP.querySelector(".reload-btn");
+    const responseText = messageP.querySelector("#response");
+
+    reloadButton.addEventListener("click", () => {
+    if (!navigator.onLine) {
+      responseText.textContent = "Still offline. Please reconnect before retrying.";
+      return;
+    } else {
+    location.reload();
+    }
     });
+  });
 });

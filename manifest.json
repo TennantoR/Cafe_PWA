@@ -1,7 +1,7 @@
 {
   "name": "Café Finigan – Pre-order Lunch Online",
   "short_name": "Café Finigan",
-  "start_url": "/templates/index.html",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#faf7f2",
   "theme_color": "#c18b73",

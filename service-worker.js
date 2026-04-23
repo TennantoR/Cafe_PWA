@@ -1,11 +1,12 @@
 // A name for this version of the cache
-const CACHE_NAME = "cafe-finigan-v2";
+const CACHE_NAME = "cafe-finigan-v25";
 
 const STATIC_ASSETS = [
-  "/templates/index.html",
-  "/templates/menu.html",
-  "/templates/orders.html",
-  "/templates/thanks.html",
+  "/",
+  "/index",
+  "/menu",
+  "/orders",
+  "/manifest.json",
   "/static/style.css",
   "/static/menu.js",
   "/static/orders.js",
@@ -31,9 +32,9 @@ const STATIC_ASSETS = [
 // Install event: pre-cache all static assets
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(STATIC_ASSETS);
-    })
+  caches.open(CACHE_NAME).then(cache => {
+    return cache.addAll(STATIC_ASSETS);
+  })
   );
 });
 
@@ -54,17 +55,48 @@ self.addEventListener("activate", event => {
 
 // Fetch event: use cache first, then network
 self.addEventListener("fetch", event => {
-  const requestUrl = event.request.url;
+  const Requesturl = new URL(event.request.url);
 
-  // Never cache backend API calls to Flask
-  if (requestUrl.startsWith("http://127.0.0.1:5050")) {
+  // Avoids caching sensitive routes or information
+  if (
+    Requesturl.pathname.startsWith("/thanks") ||
+    Requesturl.pathname.startsWith("/feedback") ||
+    Requesturl.pathname.startsWith("/postorders")
+  ) {
+    event.respondWith(fetch(event.request));
     return;
   }
 
+  // Run fetchmenu caching separately, try server -> put in cache, otherwise use cache
+  else if (Requesturl.pathname.startsWith("/fetchmenu")) {
+    event.respondWith(
+      fetch(event.request)
+        .then(res => {
+          const clone = res.clone();
+
+          return caches.open(CACHE_NAME).then(cache => {
+          cache.put("/fetchmenu", clone);
+          return res;
+          });
+        })
+        .catch(() => {
+          return caches.match("/fetchmenu").then(cached => {
+            if (cached) return cached;
+
+            // Only fallback if absolutely necessary
+            return new Response(JSON.stringify({ error: "Offline" }), {
+            headers: { "Content-Type": "application/json" }
+            });
+          });
+        })
+    );
+    return; // prevent duplicate respondWith
+  }
+  else {
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {
-      // If we have a cached response, return it; otherwise go to the network
       return cachedResponse || fetch(event.request);
     })
   );
+  }
 });
